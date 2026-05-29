@@ -1,0 +1,731 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Optimizing Social Utility in Sequential Experiments — Interactive Demo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&family=Spline+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --paper:#f4f0e6;
+    --paper-2:#efe9da;
+    --card:#fbf9f3;
+    --ink:#1d1b16;
+    --muted:#6f6857;
+    --faint:#a59c86;
+    --line:#ddd5c3;
+    --line-2:#cabd9f;
+    --accent:#b1361b;       /* vermillion */
+    --accent-soft:#e8b9ad;
+    --teal:#2f6f63;         /* approval */
+    --teal-soft:#bcd6cd;
+    --clay:#cbb083;         /* opt-out */
+    --gold:#c9962b;
+    --shadow:0 1px 0 rgba(0,0,0,.04), 0 14px 30px -22px rgba(40,30,10,.45);
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    background:
+      radial-gradient(900px 480px at 84% -8%, rgba(177,54,27,.06), transparent 60%),
+      radial-gradient(820px 520px at -8% 8%, rgba(47,111,99,.07), transparent 55%),
+      var(--paper);
+    color:var(--ink);
+    font-family:"Spline Sans", system-ui, sans-serif;
+    font-size:15px; line-height:1.55;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1180px; margin:0 auto; padding:34px 22px 70px}
+  /* ---------- header ---------- */
+  header.hero{position:relative; padding:6px 0 22px; border-bottom:1px solid var(--line)}
+  .kicker{font-family:"IBM Plex Mono",monospace; font-size:12px; letter-spacing:.22em;
+    text-transform:uppercase; color:var(--accent); font-weight:600}
+  h1{font-family:"Fraunces",serif; font-weight:600; font-size:clamp(30px,4.6vw,50px);
+    line-height:1.02; letter-spacing:-.015em; margin:.18em 0 .12em; max-width:18ch}
+  h1 .em{font-style:italic; color:var(--accent)}
+  .sub{color:var(--muted); max-width:62ch; font-size:16px}
+  .byline{margin-top:14px; font-family:"IBM Plex Mono",monospace; font-size:12.5px; color:var(--faint)}
+  .byline a{color:var(--muted); text-decoration:none; border-bottom:1px solid var(--line-2)}
+  .byline a:hover{color:var(--accent); border-color:var(--accent)}
+
+  /* ---------- the control bar ---------- */
+  .control{
+    margin-top:26px; background:var(--card); border:1px solid var(--line);
+    border-radius:16px; box-shadow:var(--shadow); padding:20px 22px 22px; position:relative; overflow:hidden;
+  }
+  .control:before{content:""; position:absolute; inset:0 auto 0 0; width:4px;
+    background:linear-gradient(180deg,var(--accent),var(--gold))}
+  .eps-head{display:flex; align-items:baseline; justify-content:space-between; gap:14px; flex-wrap:wrap}
+  .eps-label{font-family:"Fraunces",serif; font-size:19px; font-weight:600}
+  .eps-label small{font-family:"Spline Sans",sans-serif; font-weight:400; color:var(--muted); font-size:13px}
+  .eps-readout{font-family:"IBM Plex Mono",monospace; font-weight:600; font-size:26px; color:var(--accent);
+    font-variant-numeric:tabular-nums}
+  .eps-readout .pct{font-size:15px; color:var(--muted); font-weight:500; margin-left:6px}
+  .slider-row{display:flex; align-items:center; gap:16px; margin-top:14px}
+  input[type=range].eps{
+    -webkit-appearance:none; appearance:none; width:100%; height:8px; border-radius:99px;
+    background:linear-gradient(90deg,var(--teal-soft),var(--accent-soft));
+    outline:none; cursor:pointer;
+  }
+  input[type=range].eps::-webkit-slider-thumb{-webkit-appearance:none; width:24px; height:24px; border-radius:50%;
+    background:var(--paper); border:3px solid var(--accent); box-shadow:0 2px 8px rgba(120,40,15,.35); cursor:grab}
+  input[type=range].eps::-moz-range-thumb{width:22px; height:22px; border-radius:50%;
+    background:var(--paper); border:3px solid var(--accent); cursor:grab}
+  .btn{font-family:"IBM Plex Mono",monospace; font-size:12.5px; font-weight:600; white-space:nowrap;
+    border:1px solid var(--line-2); background:var(--paper); color:var(--ink); border-radius:9px;
+    padding:9px 13px; cursor:pointer; transition:.14s; letter-spacing:.02em}
+  .btn:hover{border-color:var(--accent); color:var(--accent); transform:translateY(-1px)}
+  .btn.solid{background:var(--accent); color:#fff; border-color:var(--accent)}
+  .btn.solid:hover{color:#fff; filter:brightness(1.06)}
+
+  /* ---------- stats strip ---------- */
+  .stats{display:grid; grid-template-columns:repeat(6,1fr); gap:10px; margin-top:20px}
+  .stat{background:var(--paper-2); border:1px solid var(--line); border-radius:11px; padding:11px 12px}
+  .stat .k{font-size:10.5px; letter-spacing:.08em; text-transform:uppercase; color:var(--muted);
+    font-family:"IBM Plex Mono",monospace}
+  .stat .v{font-family:"IBM Plex Mono",monospace; font-size:18px; font-weight:600; margin-top:3px;
+    font-variant-numeric:tabular-nums}
+  .stat .v small{font-size:11px; color:var(--faint); font-weight:400}
+  .stat.hl{background:linear-gradient(180deg,#fff,#f6efe0); border-color:var(--line-2)}
+  .stat.hl .v{color:var(--accent)}
+
+  /* ---------- panels ---------- */
+  .grid{display:grid; grid-template-columns:1fr 1fr; gap:18px; margin-top:24px}
+  .panel{background:var(--card); border:1px solid var(--line); border-radius:16px; box-shadow:var(--shadow);
+    padding:16px 16px 14px; display:flex; flex-direction:column}
+  .panel h3{font-family:"Fraunces",serif; font-weight:600; font-size:18px; margin:2px 2px 2px}
+  .panel .desc{color:var(--muted); font-size:12.6px; margin:0 2px 10px; min-height:32px}
+  .cv-hold{position:relative; width:100%}
+  canvas{width:100%; display:block; border-radius:8px}
+  .legend{display:flex; align-items:center; gap:14px; flex-wrap:wrap; margin-top:10px;
+    font-family:"IBM Plex Mono",monospace; font-size:11px; color:var(--muted)}
+  .legend .bar{height:10px; width:120px; border-radius:99px; border:1px solid var(--line-2)}
+  .swatch{display:inline-flex; align-items:center; gap:6px}
+  .swatch i{width:13px; height:13px; border-radius:3px; border:1px solid rgba(0,0,0,.15); display:inline-block}
+
+  /* ---------- advanced params ---------- */
+  details.adv{margin-top:26px; background:var(--card); border:1px solid var(--line); border-radius:14px;
+    box-shadow:var(--shadow); overflow:hidden}
+  details.adv>summary{cursor:pointer; list-style:none; padding:15px 20px; font-family:"IBM Plex Mono",monospace;
+    font-size:13px; font-weight:600; letter-spacing:.04em; display:flex; align-items:center; gap:10px}
+  details.adv>summary::-webkit-details-marker{display:none}
+  details.adv>summary .chev{transition:.2s; color:var(--accent)}
+  details.adv[open]>summary .chev{transform:rotate(90deg)}
+  .adv-body{padding:6px 20px 20px; border-top:1px solid var(--line)}
+  .params{display:grid; grid-template-columns:repeat(4,1fr); gap:14px 18px; margin-top:14px}
+  .field{display:flex; flex-direction:column; gap:5px}
+  .field label{font-size:11.5px; color:var(--muted); font-family:"IBM Plex Mono",monospace}
+  .field label b{color:var(--ink); font-weight:600}
+  .field input, .field select{font-family:"IBM Plex Mono",monospace; font-size:14px; padding:8px 10px;
+    border:1px solid var(--line-2); border-radius:8px; background:var(--paper); color:var(--ink)}
+  .field input:focus, .field select:focus{outline:none; border-color:var(--accent)}
+  .adv-actions{display:flex; gap:12px; align-items:center; margin-top:18px; flex-wrap:wrap}
+  .note{font-size:12px; color:var(--faint); font-family:"IBM Plex Mono",monospace}
+
+  /* ---------- explainer ---------- */
+  .explain{margin-top:30px; display:grid; grid-template-columns:1fr 1fr; gap:18px}
+  .explain .card{background:var(--paper-2); border:1px solid var(--line); border-radius:14px; padding:18px 20px}
+  .explain h4{font-family:"Fraunces",serif; font-size:16px; margin:0 0 6px}
+  .explain p{margin:0 0 8px; font-size:13.6px; color:#403a2e}
+  .explain code, .mono{font-family:"IBM Plex Mono",monospace; font-size:12.5px; background:#fff;
+    border:1px solid var(--line); border-radius:5px; padding:1px 5px}
+  footer{margin-top:40px; padding-top:18px; border-top:1px solid var(--line); color:var(--faint);
+    font-size:12px; font-family:"IBM Plex Mono",monospace}
+
+  /* ---------- loader ---------- */
+  #loader{position:fixed; inset:0; background:var(--paper); display:flex; flex-direction:column;
+    align-items:center; justify-content:center; gap:20px; z-index:50; transition:opacity .4s}
+  #loader.hide{opacity:0; pointer-events:none}
+  .lo-title{font-family:"Fraunces",serif; font-style:italic; font-size:22px; color:var(--ink)}
+  .lo-bar{width:min(360px,70vw); height:6px; border-radius:99px; background:var(--paper-2);
+    border:1px solid var(--line); overflow:hidden}
+  .lo-fill{height:100%; width:0; background:linear-gradient(90deg,var(--teal),var(--accent)); transition:width .12s}
+  .lo-sub{font-family:"IBM Plex Mono",monospace; font-size:12px; color:var(--muted)}
+  .recomputing{position:absolute; inset:0; background:rgba(244,240,230,.72); border-radius:16px;
+    display:none; align-items:center; justify-content:center; font-family:"IBM Plex Mono",monospace;
+    font-size:13px; color:var(--accent); z-index:5}
+  .recomputing.on{display:flex}
+
+  @media (max-width:860px){
+    .grid{grid-template-columns:1fr}
+    .stats{grid-template-columns:repeat(3,1fr)}
+    .params{grid-template-columns:repeat(2,1fr)}
+    .explain{grid-template-columns:1fr}
+  }
+</style>
+</head>
+<body>
+
+<div id="loader">
+  <div class="lo-title">solving the belief Markov decision process…</div>
+  <div class="lo-bar"><div class="lo-fill" id="loFill"></div></div>
+  <div class="lo-sub" id="loSub">backward induction over the subsidy grid</div>
+</div>
+
+<div class="wrap">
+  <header class="hero">
+    <div class="kicker">Interactive demo · belief MDP · subsidised RCTs</div>
+    <h1>Optimizing Social Utility in <span class="em">Sequential Experiments</span></h1>
+    <p class="sub">A regulator (the <b>principal</b>) subsidises a fraction <span class="mono">ε</span> of a developer's
+      (the <b>agent</b>'s) trial costs. The agent runs randomised trials sequentially, updating a
+      <span class="mono">Beta(α,β)</span> belief, and stops once the principal's e-value test rejects
+      <span class="mono">H₀</span>. Drag the subsidy and watch the agent's optimal policy — and the resulting
+      social utility — respond.</p>
+    <div class="byline">
+      Ander Artola Velasco · Stratis Tsirtsis · Manuel Gomez Rodriguez —
+      <a href="https://github.com/Human-Centric-Machine-Learning/strategic-experiments" target="_blank" rel="noopener">code repository ↗</a>
+    </div>
+  </header>
+
+  <!-- CONTROL BAR -->
+  <section class="control">
+    <div class="eps-head">
+      <div class="eps-label">Subsidy level &nbsp;<span class="mono" style="font-size:18px">ε</span>
+        <small>— fraction of the agent's total cost the principal covers upon approval</small></div>
+      <div class="eps-readout"><span id="epsVal">0.000</span><span class="pct" id="epsPct">(0%)</span></div>
+    </div>
+    <div class="slider-row">
+      <input type="range" class="eps" id="epsSlider" min="0" max="36" value="0" step="1" aria-label="subsidy epsilon">
+      <button class="btn solid" id="snapBtn">snap to ε★</button>
+    </div>
+
+    <div class="stats">
+      <div class="stat"><div class="k">First trial size n₀</div><div class="v" id="sFirst">—</div></div>
+      <div class="stat"><div class="k">Approval prob.</div><div class="v" id="sApprove">—</div></div>
+      <div class="stat"><div class="k">Opt-out prob.</div><div class="v" id="sOpt">—</div></div>
+      <div class="stat"><div class="k">Agent utility</div><div class="v" id="sAgent">—</div></div>
+      <div class="stat hl"><div class="k">Social utility</div><div class="v" id="sSocial">—</div></div>
+      <div class="stat hl"><div class="k">Optimal ε★</div><div class="v" id="sStar">—</div></div>
+    </div>
+  </section>
+
+  <!-- PANELS -->
+  <div class="grid">
+    <!-- Panel 1: optimal action -->
+    <div class="panel">
+      <div class="recomputing" id="rc1">recomputing…</div>
+      <h3>① Optimal policy in belief space</h3>
+      <p class="desc">For each belief <span class="mono">(α,β)</span>, the agent's optimal trial size
+        <span class="mono">n</span>. Clay = opt out (abandon); the sage frontier = enough evidence to approve.</p>
+      <div class="cv-hold"><canvas id="cvAction"></canvas></div>
+      <div class="legend">
+        <span class="swatch"><i style="background:#cbb083"></i>opt out (n=0)</span>
+        <span class="swatch"><i style="background:#bcd6cd"></i>H₀ rejected</span>
+        <span class="swatch">n: 1 <span class="bar" id="legAction"></span> n<sub>max</sub></span>
+      </div>
+    </div>
+
+    <!-- Panel 2: value function -->
+    <div class="panel">
+      <div class="recomputing" id="rc2">recomputing…</div>
+      <h3>② Optimal value function <span class="mono" style="font-size:14px">V<sup>ε</sup>(α,β)</span></h3>
+      <p class="desc">The agent's expected profit ($M) from each belief under the optimal policy. Brighter = more
+        valuable. Raising ε lifts the whole surface.</p>
+      <div class="cv-hold"><canvas id="cvValue"></canvas></div>
+      <div class="legend">
+        <span class="swatch"><i style="background:#bcd6cd"></i>H₀ rejected</span>
+        <span class="swatch">$0 <span class="bar" id="legValue"></span> max</span>
+      </div>
+    </div>
+
+    <!-- Panel 3: social utility curve -->
+    <div class="panel">
+      <h3>③ Social utility vs. subsidy</h3>
+      <p class="desc">The principal's objective <span class="mono">Ū<sup>S</sup>(ε)</span> (solid) and the agent's
+        approval probability (dashed). The vertical mark is your current ε; ★ is the optimum.</p>
+      <div class="cv-hold"><canvas id="cvSocial"></canvas></div>
+      <div class="legend">
+        <span class="swatch"><i style="background:#b1361b"></i>social utility ($M)</span>
+        <span class="swatch"><i style="background:#2f6f63"></i>approval probability</span>
+      </div>
+    </div>
+
+    <!-- Panel 4: agent utility curve -->
+    <div class="panel">
+      <h3>④ Agent utility vs. subsidy</h3>
+      <p class="desc">The agent's anticipated utility <span class="mono">Ū<sup>A</sup>(π<sup>ε</sup>;ε)</span> —
+        piecewise-linear &amp; convex (Prop. 8). Each kink is a switch in the agent's optimal policy.</p>
+      <div class="cv-hold"><canvas id="cvAgent"></canvas></div>
+      <div class="legend">
+        <span class="swatch"><i style="background:#c9962b"></i>agent utility ($M)</span>
+        <span class="swatch">�dotted = policy-switch points (partition 𝒫)</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ADVANCED -->
+  <details class="adv">
+    <summary><span class="chev">▶</span> Model parameters &nbsp;·&nbsp; <span class="note">change &amp; recompute</span></summary>
+    <div class="adv-body">
+      <div class="params">
+        <div class="field"><label><b>θᵇ</b> &nbsp;baseline efficacy</label><input id="pThetaB" type="number" step="0.05" min="0.05" max="0.9" value="0.5"></div>
+        <div class="field"><label><b>κ</b> &nbsp;false-positive bound</label><input id="pKappa" type="number" step="0.01" min="0.01" max="0.5" value="0.05"></div>
+        <div class="field"><label><b>ρᴬ</b> &nbsp;agent benefit ($M)</label><input id="pRhoA" type="number" step="10" min="10" value="160"></div>
+        <div class="field"><label><b>ρˢ</b> &nbsp;social benefit ($M)</label><input id="pRhoS" type="number" step="50" min="50" value="1200"></div>
+        <div class="field"><label><b>α₀</b> &nbsp;prior successes+1</label><input id="pA0" type="number" step="0.5" min="0.5" value="1"></div>
+        <div class="field"><label><b>β₀</b> &nbsp;prior failures+1</label><input id="pB0" type="number" step="0.5" min="0.5" value="1"></div>
+        <div class="field"><label><b>c₀</b> &nbsp;fixed cost / trial ($M)</label><input id="pC0" type="number" step="1" min="0" value="48.9"></div>
+        <div class="field"><label><b>c₁</b> &nbsp;cost / patient ($M)</label><input id="pC1" type="number" step="0.01" min="0" value="0.066"></div>
+        <div class="field"><label><b>n<sub>max</sub></b> &nbsp;max patients / trial</label><input id="pNmax" type="number" step="1" min="4" max="34" value="26"></div>
+        <div class="field"><label><b>T</b> &nbsp;max trials − 1</label>
+          <select id="pT"><option>1</option><option>2</option><option selected>3</option><option>4</option></select></div>
+        <div class="field"><label><b>display step ℓ</b> &nbsp;heat-map time</label>
+          <select id="pLevel"><option>0</option><option selected>1</option><option>2</option><option>3</option></select></div>
+        <div class="field"><label><b>ε<sub>max</sub></b> &nbsp;max subsidy</label><input id="pEmax" type="number" step="0.05" min="0.1" max="1" value="0.9"></div>
+      </div>
+      <div class="adv-actions">
+        <button class="btn solid" id="applyBtn">Apply &amp; recompute</button>
+        <button class="btn" id="resetBtn">Reset to paper defaults</button>
+        <span class="note" id="advNote">Larger n<sub>max</sub>/T ⇒ slower precompute (the cost grows ~n<sub>max</sub>⁴·T).</span>
+      </div>
+    </div>
+  </details>
+
+  <!-- EXPLAINER -->
+  <div class="explain">
+    <div class="card">
+      <h4>What you're looking at</h4>
+      <p>The agent holds a <code>Beta(α,β)</code> belief about efficacy <code>θ*</code>. Running a trial of size
+        <code>n</code> draws <code>X ~ Beta-Binomial</code> and updates the belief to <code>(α+X, β+n−X)</code>.</p>
+      <p>The principal multiplies e-values into a test process; approval (rejecting <code>H₀</code>) happens once
+        <code>f(α,β) ≥ 1/κ</code>, a <em>linear</em> frontier in belief space — the sage edge in panels ① &amp; ②.</p>
+      <p>The agent solves a finite-horizon belief MDP by backward induction (Alg. 2/3), choosing each trial size to
+        maximise expected profit; it opts out when continuing isn't worth the cost.</p>
+    </div>
+    <div class="card">
+      <h4>The subsidy story</h4>
+      <p>At <code>ε = 0</code> the moonshot is too risky: the agent abandons the trial at the start, so society gets
+        nothing. As ε rises, the de-risked agent begins experimenting — the clay opt-out region in panel ① recedes.</p>
+      <p>But every subsidy dollar is a transfer the principal pays only on approval, so <code>Ūˢ(ε)</code> trades off
+        more approvals against higher cost. The interior peak <code>ε★</code> (panel ③) is what Algorithm 1 finds
+        exactly via divide-and-conquer.</p>
+      <p>Because the agent's utility is piecewise-linear &amp; convex in ε (panel ④, Prop. 8), the social utility is
+        piecewise-linear on each policy interval and maximised at a partition endpoint.</p>
+    </div>
+  </div>
+
+  <footer id="foot"></footer>
+</div>
+
+<script>
+"use strict";
+/* ============================================================
+   Numerical core: belief-MDP backward induction
+   ============================================================ */
+const E = Math.E;
+const _lg = new Map();
+const G = 7, GC = [0.99999999999980993,676.5203681218851,-1259.1392167224028,
+  771.32342877765313,-176.61502916214059,12.507343278686905,
+  -0.13857109526572012,9.9843695780195716e-6,1.5056327351493116e-7];
+function lgCore(x){ x-=1; let a=GC[0]; const t=x+G+0.5;
+  for(let i=1;i<G+2;i++) a+=GC[i]/(x+i);
+  return 0.5*Math.log(2*Math.PI)+(x+0.5)*Math.log(t)-t+Math.log(a); }
+function lgamma(x){
+  const m=_lg.get(x); if(m!==undefined) return m;
+  let v; if(x<0.5) v=Math.log(Math.PI/Math.sin(Math.PI*x))-lgCore(1-x); else v=lgCore(x);
+  _lg.set(x,v); return v;
+}
+function lbeta(a,b){ return lgamma(a)+lgamma(b)-lgamma(a+b); }
+
+/* Solve the belief MDP for a single subsidy ε.
+   Returns S0 scalar stats + per-level (action,value) grids over (X,N). */
+function solveMDP(P, eps){
+  const {alpha0,beta0,thetaB,kappa,rhoA,c0,c1,nmax,T} = P;
+  const L = Math.log(1+thetaB*(E-1));
+  const lnInvKappa = -Math.log(kappa);
+  const Nmax = (T+1)*nmax, W = Nmax+1;
+  const approved = (X,N)=> (X - N*L) >= lnInvKappa;
+
+  let Vn = new Float64Array(W*W);
+  let Pan = new Float64Array(W*W);
+  let Acn = new Float64Array(W*W);
+  let Pon = new Float64Array(W*W);
+
+  const levels = new Array(T+1);     // per-level display grids
+  let S0 = null;
+
+  for(let l=T; l>=0; l--){
+    const Vc  = new Float64Array(W*W);
+    const Pac = new Float64Array(W*W);
+    const Acc = new Float64Array(W*W);
+    const Poc = new Float64Array(W*W);
+    const Act = new Float32Array(W*W);     // 0 = opt out, n>0 active (approved cells detected at render)
+    const Vd  = new Float32Array(W*W);
+
+    for(let N=0; N<=Nmax; N++){
+      const Ccur = l*c0 + N*c1;
+      for(let X=0; X<=N; X++){
+        const idx = N*W + X;
+        if(approved(X,N)){ Pac[idx]=1; Acc[idx]=Ccur; Act[idx]=0; Vd[idx]=0; continue; }
+        let bestQ=0, bestN=0, bestPa=0, bestAc=0, bestPo=1;   // opt out baseline
+        const a = alpha0+X, b = beta0+(N-X);
+        for(let n=1; n<=nmax; n++){
+          if(N+n>Nmax) break;
+          const cn = c0+c1*n;
+          let p = Math.exp(lbeta(a, b+n) - lbeta(a,b));    // Beta-Binomial pmf at x=0
+          let q=-cn, pa=0, ac=0, po=0;
+          for(let x=0; x<=n; x++){
+            const nx=N+n, Xx=X+x; let val,pc,ac2,po2;
+            if(approved(Xx,nx)){ val=rhoA+eps*(Ccur+cn); pc=1; ac2=Ccur+cn; po2=0; }
+            else { const j=nx*W+Xx; val=Vn[j]; pc=Pan[j]; ac2=Acn[j]; po2=Pon[j]; }
+            q+=p*val; pa+=p*pc; ac+=p*ac2; po+=p*po2;
+            if(x<n) p *= ((n-x)*(a+x))/((x+1)*(b+n-x-1));
+          }
+          if(q>bestQ){ bestQ=q; bestN=n; bestPa=pa; bestAc=ac; bestPo=po; }
+        }
+        Vc[idx]=bestQ; Pac[idx]=bestPa; Acc[idx]=bestAc; Poc[idx]=bestPo;
+        Act[idx]=bestN; Vd[idx]=bestQ;
+      }
+    }
+    levels[l] = {act:Act, val:Vd};
+    if(l===0){
+      S0 = {V:Vc[0], Pa:Pac[0], Ac:Acc[0], Po:Poc[0], firstN:Act[0]};
+    }
+    Vn=Vc; Pan=Pac; Acn=Acc; Pon=Poc;
+  }
+  return {S0, levels, W, Nmax, L, lnInvKappa};
+}
+
+/* ============================================================
+   State
+   ============================================================ */
+const DEFAULTS = {alpha0:1,beta0:1,thetaB:0.5,kappa:0.05,rhoA:160,rhoS:1200,
+                  c0:48.9,c1:0.066,nmax:26,T:3,emax:0.9,K:37,level:1};
+let P = {...DEFAULTS};
+let DATA = null;   // {eps:[], byEps:[{S0,levels,...}], W, Nmax, L, vmaxByLevel:[], starIdx}
+let curIdx = 0;
+
+/* ============================================================
+   Viridis colormap
+   ============================================================ */
+const VIR = [[68,1,84],[59,82,139],[33,145,140],[94,201,98],[253,231,37]];
+function viridis(t){
+  t = Math.max(0,Math.min(1,t));
+  const s = t*(VIR.length-1), i = Math.min(VIR.length-2, Math.floor(s)), f = s-i;
+  const a=VIR[i], b=VIR[i+1];
+  return [a[0]+(b[0]-a[0])*f, a[1]+(b[1]-a[1])*f, a[2]+(b[2]-a[2])*f];
+}
+const COL = {clay:[203,176,131], sage:[188,214,205], paper:[244,240,230]};
+
+/* ============================================================
+   Precompute (chunked, with progress)
+   ============================================================ */
+function precompute(onProgress){
+  return new Promise((resolve)=>{
+    const K=P.K;
+    const eps = []; for(let k=0;k<K;k++) eps.push(P.emax*k/(K-1));
+    const byEps = new Array(K);
+    let k=0, W=0, Nmax=0, L=0, lnIK=0;
+    function step(){
+      const t0=performance.now();
+      while(k<K && performance.now()-t0<45){           // ~45ms work slices
+        const r = solveMDP(P, eps[k]);
+        byEps[k] = r; W=r.W; Nmax=r.Nmax; L=r.L; lnIK=r.lnInvKappa;
+        k++;
+      }
+      if(onProgress) onProgress(k/K);
+      if(k<K){ requestAnimationFrame(step); }
+      else {
+        // global value-color max per level
+        const vmaxByLevel=[];
+        for(let l=0;l<=P.T;l++){
+          let mx=1e-6;
+          for(let j=0;j<K;j++){ const v=byEps[j].levels[l].val; for(let q=0;q<v.length;q++) if(v[q]>mx) mx=v[q]; }
+          vmaxByLevel[l]=mx;
+        }
+        // optimal subsidy
+        let starIdx=0, bestU=-1e18;
+        for(let j=0;j<K;j++){ const s=byEps[j].S0; const u=P.rhoS*s.Pa - eps[j]*s.Ac;
+          if(u>bestU){ bestU=u; starIdx=j; } }
+        DATA = {eps, byEps, W, Nmax, L, lnIK, vmaxByLevel, starIdx};
+        resolve();
+      }
+    }
+    requestAnimationFrame(step);
+  });
+}
+
+/* ============================================================
+   Canvas helpers (high-DPI)
+   ============================================================ */
+function setupCanvas(cv, cssH){
+  const dpr = window.devicePixelRatio||1;
+  const cssW = cv.clientWidth || cv.parentElement.clientWidth;
+  cv.width = Math.round(cssW*dpr);
+  cv.height = Math.round(cssH*dpr);
+  cv.style.height = cssH+"px";
+  const ctx = cv.getContext("2d");
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  return {ctx, w:cssW, h:cssH};
+}
+
+/* Heat-map of a (X,N) grid rendered in (α-α0, β-β0) coordinates */
+function drawHeat(cv, kind){
+  const cssH = Math.min(360, Math.max(260, cv.clientWidth));
+  const {ctx,w,h} = setupCanvas(cv, cssH);
+  ctx.clearRect(0,0,w,h);
+  const padL=46, padB=38, padT=10, padR=12;
+  const plotW=w-padL-padR, plotH=h-padT-padB;
+
+  const D = Math.min(DATA.Nmax, Math.round(P.nmax*1.6));   // display extent in α-α0 and β-β0
+  const cell = Math.min(plotW, plotH)/(D+1);
+  const ox = padL, oy = padT + (plotH - cell*(D+1));       // bottom-aligned square
+  const W = DATA.W, L = DATA.L, lnIK = DATA.lnIK;
+  const rec = DATA.byEps[curIdx];
+  const grid = rec.levels[P.level];
+  const arr = (kind==="action") ? grid.act : grid.val;
+  const vmax = DATA.vmaxByLevel[P.level];
+
+  // image
+  const img = ctx.createImageData(Math.round(cell*(D+1)*(window.devicePixelRatio||1)), Math.round(cell*(D+1)*(window.devicePixelRatio||1)));
+  // simpler: fill rects (robust across DPR)
+  for(let Yb=0; Yb<=D; Yb++){            // β-β0 (vertical, increasing upward)
+    for(let Xb=0; Xb<=D; Xb++){          // α-α0 (horizontal)
+      const N = Xb+Yb;
+      let rgb;
+      if(N>DATA.Nmax){ rgb=COL.paper; }
+      else if((Xb - N*L) >= lnIK){ rgb=COL.sage; }       // H0 rejected region
+      else {
+        const idx = N*W + Xb;
+        if(kind==="action"){
+          const n = arr[idx];
+          rgb = (n<=0) ? COL.clay : viridis((n-1)/Math.max(1,(P.nmax-1)));
+        } else {
+          const v = arr[idx];
+          rgb = viridis(v/vmax);
+        }
+      }
+      const px = ox + Xb*cell;
+      const py = oy + (D-Yb)*cell;       // flip so β increases upward
+      ctx.fillStyle = `rgb(${rgb[0]|0},${rgb[1]|0},${rgb[2]|0})`;
+      ctx.fillRect(px, py, cell+0.6, cell+0.6);
+    }
+  }
+
+  // approval frontier  X(1-L) - Y L = lnIK  -> Y = (X(1-L) - lnIK)/L
+  ctx.strokeStyle = "rgba(28,60,52,.85)"; ctx.lineWidth=1.6; ctx.beginPath();
+  let started=false;
+  for(let Xb=0; Xb<=D; Xb+=0.25){
+    const Yb = (Xb*(1-L) - lnIK)/L;
+    if(Yb<-1 || Yb>D+1) { started=false; continue; }
+    const px = ox + Xb*cell + cell/2;
+    const py = oy + (D-Yb)*cell + cell/2;
+    if(!started){ ctx.moveTo(px,py); started=true; } else ctx.lineTo(px,py);
+  }
+  ctx.stroke();
+
+  // axes frame + ticks
+  ctx.strokeStyle="#cabd9f"; ctx.lineWidth=1;
+  ctx.strokeRect(ox, oy, cell*(D+1), cell*(D+1));
+  ctx.fillStyle="#6f6857"; ctx.font='11px "IBM Plex Mono", monospace'; ctx.textAlign="center";
+  const tick = D<=20?5:(D<=40?10:20);
+  for(let t=0;t<=D;t+=tick){
+    const px=ox+t*cell+cell/2;
+    ctx.fillText(t, px, oy+cell*(D+1)+16);
+    const py=oy+(D-t)*cell+cell/2;
+    ctx.textAlign="right"; ctx.fillText(t, ox-7, py+3); ctx.textAlign="center";
+  }
+  ctx.fillStyle="#403a2e"; ctx.font='12px "IBM Plex Mono", monospace';
+  ctx.fillText("α − α₀  (net successes)", ox+cell*(D+1)/2, h-6);
+  ctx.save(); ctx.translate(13, oy+cell*(D+1)/2); ctx.rotate(-Math.PI/2);
+  ctx.fillText("β − β₀  (net failures)", 0, 0); ctx.restore();
+}
+
+/* Line chart for the ε-curves */
+function drawCurve(cv, kind){
+  const cssH = Math.min(360, Math.max(260, cv.clientWidth));
+  const {ctx,w,h} = setupCanvas(cv, cssH);
+  ctx.clearRect(0,0,w,h);
+  const padL=58, padR=(kind==="social")?52:18, padB=40, padT=14;
+  const plotW=w-padL-padR, plotH=h-padT-padB;
+  const eps = DATA.eps, K=eps.length;
+  const x = i => padL + plotW*(eps[i]/P.emax);
+
+  // gather series
+  const social = eps.map((e,i)=> P.rhoS*DATA.byEps[i].S0.Pa - e*DATA.byEps[i].S0.Ac);
+  const approve = eps.map((e,i)=> DATA.byEps[i].S0.Pa);
+  const agent  = eps.map((e,i)=> DATA.byEps[i].S0.V);
+
+  // background grid
+  ctx.strokeStyle="#e7dfcc"; ctx.lineWidth=1;
+  for(let g=0;g<=4;g++){ const yy=padT+plotH*g/4; ctx.beginPath(); ctx.moveTo(padL,yy); ctx.lineTo(padL+plotW,yy); ctx.stroke(); }
+
+  ctx.fillStyle="#6f6857"; ctx.font='11px "IBM Plex Mono", monospace';
+  ctx.textAlign="center";
+  for(let g=0;g<=4;g++){ const e=P.emax*g/4; ctx.fillText(e.toFixed(2), padL+plotW*g/4, h-6); }
+  ctx.fillStyle="#403a2e"; ctx.font='12px "IBM Plex Mono", monospace';
+  ctx.fillText("subsidy ε", padL+plotW/2, h-22);
+
+  function plotLine(series, color, dash, lw){
+    let mn=Math.min(...series), mx=Math.max(...series);
+    if(mx-mn<1e-9) mx=mn+1;
+    const pad=(mx-mn)*0.12; mn-=pad; mx+=pad;
+    const y = v => padT + plotH*(1-(v-mn)/(mx-mn));
+    ctx.strokeStyle=color; ctx.lineWidth=lw; ctx.setLineDash(dash||[]);
+    ctx.beginPath();
+    for(let i=0;i<K;i++){ const px=x(i),py=y(series[i]); if(i===0)ctx.moveTo(px,py); else ctx.lineTo(px,py); }
+    ctx.stroke(); ctx.setLineDash([]);
+    return {mn,mx,y};
+  }
+
+  if(kind==="social"){
+    const sc = plotLine(social, "#b1361b", [], 2.4);
+    // y-axis left labels (social)
+    ctx.fillStyle="#b1361b"; ctx.font='11px "IBM Plex Mono", monospace'; ctx.textAlign="right";
+    for(let g=0;g<=4;g++){ const v=sc.mn+(sc.mx-sc.mn)*g/4; ctx.fillText(Math.round(v), padL-8, padT+plotH*(1-g/4)+3); }
+    // approval on right axis (0..1)
+    const yA = v => padT + plotH*(1-v);
+    ctx.strokeStyle="#2f6f63"; ctx.lineWidth=2; ctx.setLineDash([5,4]); ctx.beginPath();
+    for(let i=0;i<K;i++){ const px=x(i),py=yA(approve[i]); if(i===0)ctx.moveTo(px,py); else ctx.lineTo(px,py); }
+    ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle="#2f6f63"; ctx.textAlign="left";
+    for(let g=0;g<=4;g++){ ctx.fillText((g/4).toFixed(2), padL+plotW+8, padT+plotH*(1-g/4)+3); }
+    // star marker
+    const si=DATA.starIdx;
+    ctx.strokeStyle="rgba(120,90,30,.55)"; ctx.setLineDash([2,3]); ctx.lineWidth=1.2;
+    ctx.beginPath(); ctx.moveTo(x(si),padT); ctx.lineTo(x(si),padT+plotH); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle="#c9962b"; ctx.font='14px "IBM Plex Mono", monospace'; ctx.textAlign="center";
+    ctx.fillText("★", x(si), padT+10);
+    // current marker
+    drawCurrent(ctx,x(curIdx),padT,plotH);
+    drawDot(ctx, x(curIdx), sc.y(social[curIdx]), "#b1361b");
+  } else {
+    const ac = plotLine(agent, "#c9962b", [], 2.4);
+    ctx.fillStyle="#a8852a"; ctx.font='11px "IBM Plex Mono", monospace'; ctx.textAlign="right";
+    for(let g=0;g<=4;g++){ const v=ac.mn+(ac.mx-ac.mn)*g/4; ctx.fillText(Math.round(v), padL-8, padT+plotH*(1-g/4)+3); }
+    // policy-switch dotted verticals (where firstN changes)
+    ctx.strokeStyle="rgba(120,90,30,.35)"; ctx.setLineDash([2,4]); ctx.lineWidth=1;
+    for(let i=1;i<K;i++){
+      if(DATA.byEps[i].S0.firstN!==DATA.byEps[i-1].S0.firstN){
+        ctx.beginPath(); ctx.moveTo(x(i),padT); ctx.lineTo(x(i),padT+plotH); ctx.stroke();
+      }
+    }
+    ctx.setLineDash([]);
+    drawCurrent(ctx,x(curIdx),padT,plotH);
+    drawDot(ctx, x(curIdx), ac.y(agent[curIdx]), "#c9962b");
+  }
+}
+function drawCurrent(ctx,px,top,ph){
+  ctx.strokeStyle="rgba(29,27,22,.5)"; ctx.lineWidth=1.5; ctx.setLineDash([]);
+  ctx.beginPath(); ctx.moveTo(px,top); ctx.lineTo(px,top+ph); ctx.stroke();
+}
+function drawDot(ctx,px,py,color){
+  ctx.fillStyle=color; ctx.beginPath(); ctx.arc(px,py,4.5,0,7); ctx.fill();
+  ctx.strokeStyle="#fbf9f3"; ctx.lineWidth=2; ctx.stroke();
+}
+
+/* ============================================================
+   Render
+   ============================================================ */
+function fmt(x,d){ return x.toLocaleString(undefined,{minimumFractionDigits:d,maximumFractionDigits:d}); }
+function renderAll(){
+  drawHeat(document.getElementById("cvAction"),"action");
+  drawHeat(document.getElementById("cvValue"),"value");
+  drawCurve(document.getElementById("cvSocial"),"social");
+  drawCurve(document.getElementById("cvAgent"),"agent");
+  renderStats();
+  paintLegends();
+}
+function renderStats(){
+  const s = DATA.byEps[curIdx].S0;
+  const eps = DATA.eps[curIdx];
+  const social = P.rhoS*s.Pa - eps*s.Ac;
+  document.getElementById("epsVal").textContent = fmt(eps,3);
+  document.getElementById("epsPct").textContent = "("+Math.round(eps*100)+"%)";
+  document.getElementById("sFirst").innerHTML = s.firstN>0 ? (s.firstN+" <small>patients</small>") : "<small>opt out</small>";
+  document.getElementById("sApprove").textContent = fmt(s.Pa,3);
+  document.getElementById("sOpt").textContent = fmt(s.Po,3);
+  document.getElementById("sAgent").innerHTML = "$"+fmt(s.V,1)+"<small>M</small>";
+  document.getElementById("sSocial").innerHTML = "$"+fmt(social,0)+"<small>M</small>";
+  document.getElementById("sStar").textContent = fmt(DATA.eps[DATA.starIdx],3);
+}
+function paintLegends(){
+  // action gradient (viridis 1..nmax)
+  const la=document.getElementById("legAction");
+  let stops=[]; for(let i=0;i<=6;i++){ const c=viridis(i/6); stops.push(`rgb(${c[0]|0},${c[1]|0},${c[2]|0}) ${i/6*100}%`); }
+  la.style.background=`linear-gradient(90deg,${stops.join(",")})`;
+  const lv=document.getElementById("legValue"); lv.style.background=la.style.background;
+}
+
+/* ============================================================
+   Wiring
+   ============================================================ */
+function readParams(){
+  P.thetaB=+document.getElementById("pThetaB").value;
+  P.kappa=+document.getElementById("pKappa").value;
+  P.rhoA=+document.getElementById("pRhoA").value;
+  P.rhoS=+document.getElementById("pRhoS").value;
+  P.alpha0=+document.getElementById("pA0").value;
+  P.beta0=+document.getElementById("pB0").value;
+  P.c0=+document.getElementById("pC0").value;
+  P.c1=+document.getElementById("pC1").value;
+  P.nmax=Math.max(4,Math.min(34,Math.round(+document.getElementById("pNmax").value)));
+  P.T=Math.max(1,Math.min(4,+document.getElementById("pT").value));
+  P.emax=Math.max(0.1,Math.min(1,+document.getElementById("pEmax").value));
+  P.level=Math.min(P.T, +document.getElementById("pLevel").value);
+  P.K=37;
+}
+function writeParams(){
+  document.getElementById("pThetaB").value=P.thetaB;
+  document.getElementById("pKappa").value=P.kappa;
+  document.getElementById("pRhoA").value=P.rhoA;
+  document.getElementById("pRhoS").value=P.rhoS;
+  document.getElementById("pA0").value=P.alpha0;
+  document.getElementById("pB0").value=P.beta0;
+  document.getElementById("pC0").value=P.c0;
+  document.getElementById("pC1").value=P.c1;
+  document.getElementById("pNmax").value=P.nmax;
+  document.getElementById("pT").value=P.T;
+  document.getElementById("pEmax").value=P.emax;
+  document.getElementById("pLevel").value=P.level;
+}
+function syncSlider(){
+  const sl=document.getElementById("epsSlider");
+  sl.max=P.K-1;
+  if(curIdx>P.K-1) curIdx=P.K-1;
+  sl.value=curIdx;
+}
+async function rebuild(showRecompute){
+  const loader=document.getElementById("loader");
+  const rc1=document.getElementById("rc1"), rc2=document.getElementById("rc2");
+  if(showRecompute){ rc1.classList.add("on"); rc2.classList.add("on"); }
+  else { loader.classList.remove("hide"); }
+  await precompute(p=>{
+    document.getElementById("loFill").style.width=(p*100)+"%";
+  });
+  syncSlider();
+  renderAll();
+  rc1.classList.remove("on"); rc2.classList.remove("on");
+  loader.classList.add("hide");
+  document.getElementById("foot").innerHTML =
+    `Interactive reduced-scale companion to the paper (here n<sub>max</sub>=${P.nmax}, T=${P.T} for in-browser speed; `+
+    `the paper uses n<sub>max</sub>=200). All quantities are <em>anticipated</em> values from the belief MDP, `+
+    `averaged over the agent's prior. Built with vanilla JS — view source to read the solver.`;
+}
+
+document.getElementById("epsSlider").addEventListener("input", e=>{
+  curIdx=+e.target.value; renderAll();
+});
+document.getElementById("snapBtn").addEventListener("click", ()=>{
+  curIdx=DATA.starIdx; document.getElementById("epsSlider").value=curIdx; renderAll();
+});
+document.getElementById("pLevel").addEventListener("change", ()=>{
+  P.level=Math.min(P.T,+document.getElementById("pLevel").value); renderAll();
+});
+document.getElementById("applyBtn").addEventListener("click", async ()=>{
+  readParams(); writeParams(); await rebuild(true);
+});
+document.getElementById("resetBtn").addEventListener("click", async ()=>{
+  P={...DEFAULTS}; writeParams(); curIdx=0; await rebuild(true);
+});
+let rT;
+window.addEventListener("resize", ()=>{ clearTimeout(rT); rT=setTimeout(()=>{ if(DATA) renderAll(); },150); });
+
+/* boot */
+writeParams();
+rebuild(false);
+</script>
+</body>
+</html>
